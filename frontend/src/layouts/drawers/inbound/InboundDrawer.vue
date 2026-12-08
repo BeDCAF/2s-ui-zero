@@ -60,6 +60,7 @@
         <Tuic v-if="inbound.type == inTypes.TUIC" direction="in" :data="inbound" />
         <Tun v-if="inbound.type == inTypes.Tun" :data="inbound" />
         <AnyTls v-if="inbound.type == inTypes.AnyTls" direction="in" :data="inbound" />
+        <Zero v-if="inbound.type == inTypes.Zero" :data="inbound" />
         <Mieru v-if="inbound.type == inTypes.Mieru" direction="in" :data="inbound" />
         <Snell v-if="inbound.type == inTypes.Snell" direction="in" :data="inbound" />
         <Cloudflared v-if="inbound.type == inTypes.Cloudflared" :data="inbound" />
@@ -172,6 +173,7 @@ import ShadowTls from '@/components/forms/in/ShadowTls.vue'
 import Tuic from '@/components/forms/in/Tuic.vue'
 import Tun from '@/components/forms/in/Tun.vue'
 import AnyTls from '@/components/forms/in/AnyTls.vue'
+import Zero from '@/components/forms/in/Zero.vue'
 import Mieru from '@/components/forms/in/Mieru.vue'
 import Cloudflared from '@/components/forms/in/Cloudflared.vue'
 import Snell from '@/components/forms/out/protocols/Snell.vue'
@@ -211,6 +213,7 @@ const proxyTypes = [
   InTypes.TUIC,
   InTypes.Naive,
   InTypes.AnyTls,
+  InTypes.Zero,
   InTypes.Mieru,
   InTypes.Snell,
 ]
@@ -237,6 +240,7 @@ const HasInData = [
   InTypes.Hysteria,
   InTypes.VLESS,
   InTypes.AnyTls,
+  InTypes.Zero,
   InTypes.Mieru,
   InTypes.TUIC,
   InTypes.Hysteria2,
@@ -252,12 +256,14 @@ const HasTls = [
   InTypes.Hysteria2,
   InTypes.VLESS,
   InTypes.AnyTls,
+  InTypes.Zero,
 ]
 const MuxAvailable = [
   InTypes.VLESS,
   InTypes.VMess,
   InTypes.Trojan,
   InTypes.Shadowsocks,
+  InTypes.Zero,
 ]
 const NoListen = [InTypes.Tun, InTypes.Cloudflared]
 

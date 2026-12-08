@@ -412,7 +412,7 @@ func (s *InboundService) GetAllConfig(db *gorm.DB) ([]json.RawMessage, error) {
 var inboundTypesWithUsers = []string{
 	"mixed", "socks", "http", "shadowsocks", "snell", "vmess", "trojan",
 	"naive", "hysteria", "shadowtls", "tuic", "hysteria2", "vless", "anytls",
-	"mieru",
+	"mieru", "zero",
 }
 
 func (s *InboundService) hasUser(inboundType string) bool {

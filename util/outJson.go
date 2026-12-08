@@ -2,9 +2,12 @@ package util
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/netip"
+	"strconv"
 	"strings"
 
+	"github.com/shenaba/2s-ui/logger"
 	"github.com/shenaba/2s-ui/util/common"
 
 	"github.com/shenaba/2s-ui/database/model"
@@ -69,6 +72,8 @@ func FillOutJson(i *model.Inbound, hostname string) error {
 		vmessOut(&outJson, *inbound)
 	case "mieru":
 		mieruOut(&outJson, *inbound)
+	case "zero":
+		zeroOut(&outJson, *inbound)
 	default:
 		for key := range outJson {
 			delete(outJson, key)
@@ -531,14 +536,16 @@ func tuicOut(out *map[string]interface{}, inbound map[string]interface{}) {
 
 func vlessOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	delete(*out, "transport")
-	if transport, ok := inbound["transport"]; ok {
+	if transport, ok := inbound["transport"].(map[string]interface{}); ok {
+		sanitizeXHTTPTransport(transport)
 		(*out)["transport"] = transport
 	}
 }
 
 func trojanOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	delete(*out, "transport")
-	if transport, ok := inbound["transport"]; ok {
+	if transport, ok := inbound["transport"].(map[string]interface{}); ok {
+		sanitizeXHTTPTransport(transport)
 		(*out)["transport"] = transport
 	}
 }
@@ -573,7 +580,87 @@ func mieruOut(out *map[string]interface{}, inbound map[string]interface{}) {
 func vmessOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	(*out)["alter_id"] = 0
 	delete(*out, "transport")
-	if transport, ok := inbound["transport"]; ok {
+	if transport, ok := inbound["transport"].(map[string]interface{}); ok {
+		sanitizeXHTTPTransport(transport)
 		(*out)["transport"] = transport
+	}
+}
+
+// zeroOut builds the client half of a Zero inbound. The server-only options
+// are dropped -- users, decryption (the private keys), fallback -- and the
+// client encryption string is derived from the decryption string, since the
+// client half carries the matching public keys. The transport is copied on
+// and its XHTTP ranges are written the way sing-box's own MarshalJSON writes
+// them, because out_json is a hand-built map that never goes through
+// option.V2RayXHTTPOptions.
+func zeroOut(out *map[string]interface{}, inbound map[string]interface{}) {
+	delete(*out, "users")
+	delete(*out, "decryption")
+	delete(*out, "fallback")
+	delete(*out, "fallback_for_alpn")
+
+	delete(*out, "encryption")
+	if decryption, ok := inbound["decryption"].(string); ok && decryption != "" && decryption != "none" {
+		encryption, err := ZeroEncryptionFromDecryption(decryption)
+		if err != nil {
+			tag, _ := (*out)["tag"].(string)
+			logger.Warning("zero: deriving encryption for inbound ", tag, " failed: ", err)
+		} else if encryption != "" {
+			(*out)["encryption"] = encryption
+		}
+	}
+
+	delete(*out, "transport")
+	if transport, ok := inbound["transport"].(map[string]interface{}); ok {
+		sanitizeXHTTPTransport(transport)
+		(*out)["transport"] = transport
+	}
+}
+
+// sanitizeXHTTPTransport converts Range objects into the "from-to" string
+// format that sing-box uses in its own MarshalJSON. It also handles empty or
+// invalid values gracefully. The server config can take {from,to} objects
+// (badoption2.Range unmarshals both shapes); the client config is a plain map,
+// so it has to be written in the string form a sing-box client expects.
+func sanitizeXHTTPTransport(transport map[string]interface{}) {
+	if transport == nil {
+		return
+	}
+	if t, ok := transport["type"].(string); !ok || t != "xhttp" {
+		return
+	}
+
+	fixRange := func(m map[string]interface{}, key string) {
+		if v, ok := m[key].(map[string]interface{}); ok {
+			from, _ := v["from"].(float64)
+			to, _ := v["to"].(float64)
+
+			if from == 0 && to == 0 {
+				delete(m, key) // let sing-box apply its default
+			} else if to == 0 || to == from {
+				m[key] = strconv.Itoa(int(from))
+			} else {
+				m[key] = fmt.Sprintf("%d-%d", int(from), int(to))
+			}
+		}
+	}
+
+	fixRange(transport, "x_padding_bytes")
+	fixRange(transport, "sc_max_each_post_bytes")
+	fixRange(transport, "sc_min_posts_interval_ms")
+	fixRange(transport, "sc_stream_up_server_secs")
+	fixRange(transport, "uplink_chunk_size")
+	fixRange(transport, "session_id_length")
+
+	if xmux, ok := transport["xmux"].(map[string]interface{}); ok {
+		fixRange(xmux, "max_concurrency")
+		fixRange(xmux, "max_connections")
+		fixRange(xmux, "c_max_reuse_times")
+		fixRange(xmux, "h_max_request_times")
+		fixRange(xmux, "h_max_reusable_secs")
+
+		if len(xmux) == 0 {
+			delete(transport, "xmux")
+		}
 	}
 }

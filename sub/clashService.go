@@ -130,6 +130,12 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 		if t == "selector" || t == "urltest" || t == "direct" {
 			continue
 		}
+		// Zero has no mihomo proxy type. One unknown type fails the whole
+		// profile, so a client with a Zero inbound still gets every other node
+		// and simply not that one.
+		if t == "zero" {
+			continue
+		}
 		// Clash has no hysteria realm, and without it there is no address to
 		// reach the server at.
 		if _, viaRealm := obMap["realm"]; viaRealm {

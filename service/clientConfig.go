@@ -51,6 +51,10 @@ func NewClientConfig(name string) (json.RawMessage, error) {
 		"vless":  {"name": name, "uuid": uid, "flow": "xtls-rprx-vision"},
 		"trojan": {"name": name, "password": shared},
 		"anytls": {"name": name, "password": shared},
+		// Zero authenticates with a name/password pair like trojan, so it
+		// reuses the shared password: one rotation covers every password-based
+		// protocol the client has.
+		"zero": {"name": name, "password": shared},
 		// mieru authenticates on the name as well as the password: the name is
 		// the user the client logs in as, so it has to be the client's own.
 		"mieru": {"name": name, "password": shared},

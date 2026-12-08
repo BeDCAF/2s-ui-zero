@@ -10,6 +10,7 @@ import (
 	suiTuic "github.com/shenaba/2s-ui/core/protocol/tuic"
 	suiVless "github.com/shenaba/2s-ui/core/protocol/vless"
 	suiVmess "github.com/shenaba/2s-ui/core/protocol/vmess"
+	suiZero "github.com/shenaba/2s-ui/core/protocol/zero"
 
 	sbCertificate "github.com/sagernet/sing-box/adapter/certificate"
 	"github.com/sagernet/sing-box/adapter/endpoint"
@@ -46,6 +47,7 @@ import (
 	"github.com/sagernet/sing-box/protocol/vless"
 	"github.com/sagernet/sing-box/protocol/vmess"
 	"github.com/sagernet/sing-box/protocol/wireguard"
+	"github.com/sagernet/sing-box/protocol/zero"
 	"github.com/sagernet/sing-box/service/api"
 	"github.com/sagernet/sing-box/service/ccm"
 	"github.com/sagernet/sing-box/service/ocm"
@@ -75,6 +77,7 @@ func InboundRegistry() *inbound.Registry {
 	shadowtls.RegisterInbound(registry)
 	suiVless.RegisterInbound(registry)
 	suiAnytls.RegisterInbound(registry)
+	suiZero.RegisterInbound(registry)
 	suiMieru.RegisterInbound(registry)
 
 	suiHysteria.RegisterInbound(registry)
@@ -109,6 +112,7 @@ func OutboundRegistry() *outbound.Registry {
 	shadowtls.RegisterOutbound(registry)
 	vless.RegisterOutbound(registry)
 	anytls.RegisterOutbound(registry)
+	zero.RegisterOutbound(registry)
 
 	hysteria.RegisterOutbound(registry)
 	tuic.RegisterOutbound(registry)

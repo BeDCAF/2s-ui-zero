@@ -87,6 +87,10 @@ export function shuffleConfigs(configs: Config, key?: string) {
       case "hysteria2":
         configs[k].password = RandomUtil.randomSeq(10)
         break
+      case "zero":
+        // ZeroUser is {name, password}, the same shape as trojan/anytls.
+        configs[k].password = RandomUtil.randomSeq(10)
+        break
       case "shadowsocks":
         configs[k].password = RandomUtil.randomShadowsocksPassword(32)
         break
@@ -188,6 +192,12 @@ export function randomConfigs(user: string): Config {
       password: mixedPassword,
     },
     hysteria2: {
+      name: user,
+      password: mixedPassword,
+    },
+    // ZeroUser is {name, password}. It reuses mixedPassword so one rotation of
+    // the shared password still covers every password-based protocol.
+    zero: {
       name: user,
       password: mixedPassword,
     },

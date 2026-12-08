@@ -2,6 +2,9 @@ package core
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"testing"
 
@@ -29,6 +32,12 @@ func TestInboundDefaults(t *testing.T) {
 		"enabled": true, "server_name": "t.example.com", "alpn": []string{"h3"},
 		"certificate_path": certPath, "key_path": keyPath,
 	}
+	// Zero's decryption carries the server's private key as a raw base64url
+	// X25519 key; the client encryption is derived from it.
+	zeroKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	testCases := []struct {
 		name string
 		// listens is false for the types Inbound.vue keeps out of <Listen>.
@@ -46,6 +55,18 @@ func TestInboundDefaults(t *testing.T) {
 		{name: "vless", listens: true, options: map[string]any{"type": "vless"}},
 		{name: "trojan", listens: true, options: map[string]any{"type": "trojan"}},
 		{name: "anytls", listens: true, options: map[string]any{"type": "anytls", "tls": tlsOptions}},
+		// zero is password-authenticated like trojan, and its optional
+		// encryption layer plus the fork's XHTTP transport are part of the
+		// server config the UI produces.
+		{name: "zero", listens: true, options: map[string]any{
+			"type":       "zero",
+			"decryption": "mlkem768x25519plus.native.10s." + base64.RawURLEncoding.EncodeToString(zeroKey.Bytes()),
+			"users":      []any{map[string]any{"name": "u", "password": "p"}},
+			"transport": map[string]any{
+				"type": "xhttp", "path": "/x", "mode": "auto",
+				"x_padding_bytes":        map[string]any{"from": 100, "to": 1000},
+				"sc_max_each_post_bytes": map[string]any{"from": 1000000, "to": 1000000},
+			}}},
 		{name: "hysteria", listens: true, options: map[string]any{
 			"type": "hysteria", "up_mbps": 100, "down_mbps": 100, "tls": quicTLSOptions}},
 		{name: "hysteria2", listens: true, options: map[string]any{"type": "hysteria2", "tls": quicTLSOptions}},

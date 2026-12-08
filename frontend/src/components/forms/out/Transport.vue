@@ -11,6 +11,7 @@
       <TransportWs v-if="transport.type == trspTypes.WebSocket" :transport="transport" />
       <TransportGrpc v-if="transport.type == trspTypes.gRPC" :transport="transport" />
       <TransportHttpUpgrade v-if="transport.type == trspTypes.HTTPUpgrade" :transport="transport" />
+      <TransportXHTTP v-if="transport.type == trspTypes.XHTTP" :transport="transport" />
     </div>
   </div>
 </template>
@@ -25,6 +26,7 @@ import TransportHttp from './transports/Http.vue'
 import TransportWs from './transports/WebSocket.vue'
 import TransportGrpc from './transports/Grpc.vue'
 import TransportHttpUpgrade from './transports/HttpUpgrade.vue'
+import TransportXHTTP from './transports/XHTTP.vue'
 
 const props = defineProps<{ data: any }>()
 

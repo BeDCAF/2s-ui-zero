@@ -54,13 +54,13 @@ LOCAL_DIRS="mieru"
 # size of changes we made on purpose, so a bump that alters the file anywhere
 # else still shows up. Six changes make them up.
 #
-# 1. The six user-carrying protocols key their service by user name rather than
-#    by list position (Service[string], not Service[int]) -- see the header of
-#    any of those files. vmess also carries 2 lines of import alias, since its
+# 1. The seven user-carrying protocols key their service by user name rather
+#    than by list position (Service[string], not Service[int]) -- see the header
+#    of any of those files. vmess also carries 2 lines of import alias, since its
 #    own package is `vmess`. anytls has no user table and is untouched by this.
 #
 # 2. Every copy installs the user-session registry by wrapping its router, which
-#    is one added line, identical in all seven:
+#    is one added line, identical in all eight:
 #
 #      inbound.router = withUserSessions(inbound.router)
 #
@@ -119,6 +119,9 @@ expect_diff() {
     tuic/inbound.go) echo 29 ;;
     vless/inbound.go) echo 39 ;;
     vmess/inbound.go) echo 37 ;;
+    # The Zero copy carries the name-keyed service and the registry install,
+    # like the other user-carrying copies.
+    zero/inbound.go) echo 29 ;;
     *) echo 0 ;;
   esac
 }
@@ -245,7 +248,10 @@ fi
 # against core/transport, carry over whatever matters, then update the sum.
 transport_sha256() {
   case "$1" in
-    transport/v2ray/transport.go) echo 3ff90cfde30a7b25db84174f61715c54b1a6f1242ac823469e877c655a971189 ;;
+    # The fork (github.com/BeDCAF/sing-box-zero) adds the XHTTP case to the
+    # dispatch, so this is the fork's file, not upstream 1.14.8's. core/transport
+    # passes XHTTP through its default branch to that same dispatch.
+    transport/v2ray/transport.go) echo 136c58fef777031a67f964be693904e9689294d554bb1cd9796943024ec87dff ;;
     transport/v2ray/grpc.go) echo e3dd0de0fa2ed3cb2d7f15d63a9b5e83da1447d06620c9131dd01d32217c26a6 ;;
     transport/v2ray/grpc_lite.go) echo f22bfbf382628e98d4cdfcbc1da44334e4c60431cab02aba05512f3a0ce13a58 ;;
     transport/v2raywebsocket/server.go) echo 8d2e6f59b28c095fe2e9de0cb61b69f6b1a28bc0f0e00a3b055c198da6b4e1cd ;;

@@ -20,6 +20,7 @@ export const OutTypes = {
   TUIC: 'tuic',
   Hysteria2: 'hysteria2',
   AnyTls: 'anytls',
+  Zero: 'zero',
   Tor: 'tor',
   SSH: 'ssh',
   Selector: 'selector',
@@ -208,6 +209,25 @@ export interface AnyTls extends OutboundBasics, Dial {
   tls: oTls
 }
 
+// Zero mirrors option.ZeroOutboundOptions. encryption is the public half of the
+// server's decryption; the panel derives it on save, so it is normally filled
+// in rather than typed.
+export interface Zero extends OutboundBasics, Dial {
+  server: string
+  server_port: number
+  password: string
+  network?: "udp" | "tcp"
+  vision?: boolean
+  encryption?: string
+  tls?: oTls
+  udp_over_tcp?: false | {
+    enabled: true
+    version?: number
+  }
+  multiplex?: oMultiplex
+  transport?: Transport
+}
+
 export interface Tor extends OutboundBasics, Dial {
   executable_path?: string
   extra_args?: string[]
@@ -276,6 +296,7 @@ const defaultValues: Record<OutType, Outbound> = {
   tuic: { type: OutTypes.TUIC, congestion_control: 'cubic', tls: { enabled: true } },
   hysteria2: { type: OutTypes.Hysteria2, tls: { enabled: true } },
   anytls: { type: OutTypes.AnyTls, tls: { enabled: true } },
+  zero: { type: OutTypes.Zero, tls: {}, multiplex: {}, transport: {} },
   tor: { type: OutTypes.Tor, executable_path: './tor', data_directory: '$HOME/.cache/tor', torrc: { ClientOnly: '1' } },
   ssh: { type: OutTypes.SSH },
   selector: { type: OutTypes.Selector },

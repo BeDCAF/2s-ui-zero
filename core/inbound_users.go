@@ -9,6 +9,7 @@ import (
 	suiTuic "github.com/shenaba/2s-ui/core/protocol/tuic"
 	suiVless "github.com/shenaba/2s-ui/core/protocol/vless"
 	suiVmess "github.com/shenaba/2s-ui/core/protocol/vmess"
+	suiZero "github.com/shenaba/2s-ui/core/protocol/zero"
 
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/shadowsocks"
@@ -55,6 +56,10 @@ func (c *Core) UpdateInboundUsers(config []byte) (bool, error) {
 		}
 	case *option.AnyTLSInboundOptions:
 		if in, ok := inb.(*suiAnytls.Inbound); ok {
+			return true, in.UpdateUsers(options.Users)
+		}
+	case *option.ZeroInboundOptions:
+		if in, ok := inb.(*suiZero.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *suiMieru.InboundOptions:

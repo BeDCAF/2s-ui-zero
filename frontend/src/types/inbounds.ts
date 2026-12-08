@@ -22,6 +22,7 @@ export const InTypes = {
   Hysteria2: 'hysteria2',
   VLESS: 'vless',
   AnyTls: 'anytls',
+  Zero: 'zero',
   Mieru: 'mieru',
   Tun: 'tun',
   Redirect: 'redirect',
@@ -41,7 +42,7 @@ export const ProxyProtocolTypes: string[] = [InTypes.VLESS, InTypes.VMess, InTyp
 // the node import modal both gate the clients picker on it.
 export const InboundTypesWithUsers: string[] = [
   'mixed', 'socks', 'http', 'shadowsocks', 'snell', 'vmess', 'trojan', 'naive',
-  'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'mieru',
+  'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'mieru', 'zero',
 ]
 
 export interface Addr {
@@ -176,6 +177,34 @@ export interface AnyTls extends InboundBasics {
   padding_scheme?: string[]
   tls: iTls
 }
+
+// ZeroUser mirrors option.ZeroUser on the backend: a name and the password the
+// client authenticates with.
+export interface ZeroUser {
+  name?: string
+  password: string
+}
+
+// Zero mirrors option.ZeroInboundOptions. decryption holds the server's
+// private keys (X25519 / ML-KEM-768) and is never sent to a client; the client
+// half gets the matching encryption string derived from it.
+export interface Zero extends InboundBasics {
+  tls: iTls
+  users?: ZeroUser[]
+  decryption?: string
+  fallback?: {
+    server: string
+    server_port: number
+  }
+  fallback_for_alpn?: {
+    [nextProto: string]: {
+      server: string
+      server_port: number
+    }
+  }
+  multiplex?: iMultiplex
+  transport?: Transport
+}
 // mieru has no TLS: it encrypts on its own, keyed by each user's password.
 // One listener runs one transport; TCP and UDP on the same port are two
 // inbounds. traffic_pattern is mieru's base64 protobuf, which a client has to
@@ -293,6 +322,7 @@ type InterfaceMap = {
   hysteria2: Hysteria2
   vless: VLESS
   anytls: AnyTls
+  zero: Zero
   mieru: Mieru
   tun: Tun
   redirect: Redirect
@@ -322,6 +352,9 @@ const defaultValues: Record<InType, Inbound> = {
   // No padding_scheme: empty means the core default, which keeps following
   // the library. The form's Default / Random switch is where it changes.
   anytls: <AnyTls>{ type: InTypes.AnyTls, tls_id: 0 },
+  // Zero: TLS is optional (it can run plain), and decryption/fallback are left
+  // empty so the backend's defaults apply until the operator fills them in.
+  zero: <Zero>{ type: InTypes.Zero, tls_id: 0, transport: {} },
   mieru: <Mieru>{ type: InTypes.Mieru, transport: "TCP" },
   tun: <Tun>{ type: InTypes.Tun, mtu: 9000, stack: 'system', udp_timeout: '5m', auto_route: false },
   redirect: <Redirect>{ type: InTypes.Redirect },

@@ -28,6 +28,14 @@
           <option v-for="m in ['native', 'quic']" :key="m" :value="m">{{ m }}</option>
         </Select>
       </Field>
+      <!-- Zero's client half: normally written by the backend from the server
+           decryption, kept editable for a hand-managed keypair. -->
+      <Field v-if="type == inTypes.Zero" label="Encryption (optional)">
+        <input class="input mono" v-model="encryption" placeholder="Auto-generated from server decryption" />
+      </Field>
+    </div>
+    <div v-if="type == inTypes.Zero" style="display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 15px;">
+      <SwitchLabel v-model="vision" label="XTLS Vision (requires TLS)" />
     </div>
     <div v-if="type == inTypes.VMess" style="display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 15px;">
       <SwitchLabel v-model="globalPadding" :label="$t('types.vmess.globalPadding')" />
@@ -124,9 +132,10 @@ const haveNetwork = [
   InTypes.VLESS,
   InTypes.TUIC,
   InTypes.Hysteria2,
+  InTypes.Zero,
 ]
 
-const havUoT = [InTypes.SOCKS, InTypes.Shadowsocks]
+const havUoT = [InTypes.SOCKS, InTypes.Shadowsocks, InTypes.Zero]
 
 const needNetwork = computed((): boolean => haveNetwork.includes(props.type))
 const needUot = computed((): boolean => havUoT.includes(props.type))
@@ -192,5 +201,17 @@ const plugin = computed({
 const pluginOpts = computed({
   get: (): string => props.inData.out_json.plugin_opts ?? '',
   set: (v: string) => { props.inData.out_json.plugin_opts = v.length > 0 ? v : undefined },
+})
+
+// Zero-specific client fields. encryption is the public half of the server's
+// decryption string; vision mirrors option.ZeroOutboundOptions.Vision.
+const vision = computed({
+  get: (): boolean => props.inData.out_json.vision ?? false,
+  set: (v: boolean) => { props.inData.out_json.vision = v },
+})
+
+const encryption = computed({
+  get: (): string => props.inData.out_json.encryption ?? '',
+  set: (v: string) => { props.inData.out_json.encryption = v.length > 0 ? v : undefined },
 })
 </script>

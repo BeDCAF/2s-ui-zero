@@ -14,7 +14,7 @@ import (
 	"github.com/shenaba/2s-ui/util/common"
 )
 
-var InboundTypeWithLink = []string{"socks", "http", "mixed", "shadowsocks", "naive", "hysteria", "hysteria2", "anytls", "tuic", "vless", "trojan", "vmess", "mieru"}
+var InboundTypeWithLink = []string{"socks", "http", "mixed", "shadowsocks", "naive", "hysteria", "hysteria2", "anytls", "tuic", "vless", "trojan", "vmess", "mieru", "zero"}
 
 type LinkParam struct {
 	Key   string
@@ -172,6 +172,8 @@ func LinkGenerator(clientConfig json.RawMessage, i *model.Inbound, hostname stri
 		var outJson map[string]interface{}
 		_ = json.Unmarshal(i.OutJson, &outJson)
 		return mieruLink(userConfig["mieru"], *inbound, outJson, Addrs)
+	case "zero":
+		return zeroLink(userConfig["zero"], *inbound, Addrs)
 	}
 
 	return []string{}
@@ -776,6 +778,62 @@ func trojanLink(
 	return links
 }
 
+// zeroLink builds a Zero share link. The scheme is "zero://" -- the
+// client-side URI scheme is the only place the panel needs to know it, so if
+// the fork ever renames it that is the one string to change.
+//
+// The shape mirrors trojan (password in userinfo, TLS and transport in query)
+// because ZeroInboundOptions carries the same set: password, TLS, transport,
+// multiplex. The encryption query parameter is the public half of the server's
+// decryption: it is read from out_json, which zeroOut already derives, and
+// re-derived here only for rows whose out_json predates that.
+func zeroLink(
+	userConfig map[string]interface{},
+	inbound map[string]interface{},
+	addrs []map[string]interface{}) []string {
+
+	password, _ := userConfig["password"].(string)
+	baseParams := getTransportParams(inbound["transport"])
+
+	var encryption string
+	if outJson, ok := inbound["out_json"].(json.RawMessage); ok && len(outJson) > 0 {
+		var parsed map[string]interface{}
+		if json.Unmarshal(outJson, &parsed) == nil {
+			encryption, _ = parsed["encryption"].(string)
+		}
+	}
+	if encryption == "" {
+		if dec, ok := inbound["decryption"].(string); ok && dec != "" && dec != "none" {
+			enc, err := ZeroEncryptionFromDecryption(dec)
+			if err != nil {
+				logger.Warning("sub: deriving zero encryption failed: ", err)
+			} else {
+				encryption = enc
+			}
+		}
+	}
+
+	var links []string
+	for _, addr := range addrs {
+		params := make([]LinkParam, len(baseParams))
+		copy(params, baseParams)
+		if tls, ok := addr["tls"].(map[string]interface{}); ok && AsBool(tls["enabled"]) {
+			getTlsParams(&params, tls, "zero")
+			if host := DefaultTransportHost(inbound["transport"], tls); host != "" {
+				params = append(params, LinkParam{"host", host})
+			}
+		}
+		if encryption != "" {
+			params = append(params, LinkParam{"encryption", encryption})
+		}
+		port, _ := addr["server_port"].(float64)
+		links = append(links, linkURL("zero", url.User(password),
+			AsString(addr["server"]), port, params, AsString(addr["remark"])))
+	}
+
+	return links
+}
+
 func vmessLink(
 	userConfig map[string]interface{},
 	inbound map[string]interface{},
@@ -1193,6 +1251,109 @@ func getTransportParams(t interface{}) []LinkParam {
 		if path, ok := trasport["path"].(string); ok {
 			params = append(params, LinkParam{"path", path})
 		}
+	case "xhttp":
+		// The fork's XHTTP transport. The individual parameters are the ones
+		// Xray-based clients read, and "extra" carries the rest as the JSON
+		// blob they expect -- the same shape GetOutboundForClash parses back.
+		if host, ok := trasport["host"].(string); ok && host != "" {
+			params = append(params, LinkParam{"host", host})
+		}
+		if path, ok := trasport["path"].(string); ok && path != "" {
+			params = append(params, LinkParam{"path", path})
+		}
+		if mode, ok := trasport["mode"].(string); ok && mode != "" {
+			params = append(params, LinkParam{"mode", mode})
+		}
+		if pad, ok := trasport["x_padding_bytes"]; ok {
+			if val := formatXHTTPRange(pad); val != "" {
+				params = append(params, LinkParam{"x_padding_bytes", val})
+			}
+		}
+
+		extra := make(map[string]interface{})
+		if mode, ok := trasport["mode"].(string); ok && mode != "" {
+			extra["mode"] = mode
+		}
+		if v, ok := trasport["sc_max_each_post_bytes"]; ok {
+			if val := formatXHTTPRange(v); val != "" {
+				extra["scMaxEachPostBytes"] = val
+			}
+		}
+		if v, ok := trasport["sc_min_posts_interval_ms"]; ok {
+			if val := formatXHTTPRange(v); val != "" {
+				extra["scMinPostsIntervalMs"] = val
+			}
+		}
+		if v, ok := trasport["seq_placement"].(string); ok && v != "" {
+			extra["seqPlacement"] = v
+		}
+		if v, ok := trasport["session_id_length"]; ok {
+			if val := formatXHTTPRange(v); val != "" {
+				extra["sessionIDLength"] = val
+			}
+		}
+		if v, ok := trasport["session_placement"].(string); ok && v != "" {
+			extra["sessionPlacement"] = v
+			extra["sessionIDPlacement"] = v // Xray expects both spellings
+		}
+		if v, ok := trasport["session_id_table"].(string); ok && v != "" {
+			extra["sessionIDTable"] = v
+		}
+		if v, ok := trasport["uplink_data_placement"].(string); ok && v != "" {
+			extra["uplinkDataPlacement"] = v
+		}
+		if v, ok := trasport["x_padding_bytes"]; ok {
+			if val := formatXHTTPRange(v); val != "" {
+				extra["xPaddingBytes"] = val
+			}
+		}
+		if v, ok := trasport["x_padding_method"].(string); ok && v != "" {
+			extra["xPaddingMethod"] = v
+		}
+		if v, ok := trasport["x_padding_obfs_mode"].(bool); ok {
+			extra["xPaddingObfsMode"] = v
+		}
+
+		if xmux, ok := trasport["xmux"].(map[string]interface{}); ok {
+			xmuxExtra := make(map[string]interface{})
+			if v, ok := xmux["c_max_reuse_times"]; ok {
+				if val := formatXHTTPRange(v); val != "" {
+					xmuxExtra["cMaxReuseTimes"] = val
+				}
+			}
+			if v, ok := xmux["h_keep_alive_period"]; ok {
+				xmuxExtra["hKeepAlivePeriod"] = v
+			}
+			if v, ok := xmux["h_max_request_times"]; ok {
+				if val := formatXHTTPRange(v); val != "" {
+					xmuxExtra["hMaxRequestTimes"] = val
+				}
+			}
+			if v, ok := xmux["h_max_reusable_secs"]; ok {
+				if val := formatXHTTPRange(v); val != "" {
+					xmuxExtra["hMaxReusableSecs"] = val
+				}
+			}
+			if v, ok := xmux["max_concurrency"]; ok {
+				if val := formatXHTTPRange(v); val != "" {
+					xmuxExtra["maxConcurrency"] = val
+				}
+			}
+			if v, ok := xmux["max_connections"]; ok {
+				if val := formatXHTTPRange(v); val != "" {
+					xmuxExtra["maxConnections"] = val
+				}
+			}
+			if len(xmuxExtra) > 0 {
+				extra["xmux"] = xmuxExtra
+			}
+		}
+
+		if len(extra) > 0 {
+			if extraBytes, err := json.Marshal(extra); err == nil {
+				params = append(params, LinkParam{"extra", string(extraBytes)})
+			}
+		}
 	}
 	return params
 }
@@ -1242,7 +1403,7 @@ func getTlsParams(params *[]LinkParam, tls map[string]interface{}, protocol stri
 
 func insecureKeyFor(protocol string) string {
 	switch protocol {
-	case "vless", "trojan", "vmess":
+	case "vless", "trojan", "vmess", "zero":
 		return "allowInsecure"
 	}
 	return "insecure"
@@ -1256,6 +1417,35 @@ func pcsKeyFor(protocol string) string {
 		return "pinSHA256"
 	}
 	return "pcs"
+}
+
+// formatXHTTPRange converts sing-box's Range object ({from, to}) into the
+// string format Xray-based clients expect (e.g. "100-1000" or "16"). The
+// panel stores the object form in the server options and the string form in
+// out_json; links are read from the server options, so both shapes are
+// accepted here.
+func formatXHTTPRange(v interface{}) string {
+	if v == nil {
+		return ""
+	}
+	if m, ok := v.(map[string]interface{}); ok {
+		from, _ := m["from"].(float64)
+		to, _ := m["to"].(float64)
+		if from == 0 && to == 0 {
+			return ""
+		}
+		if from == to || to == 0 {
+			return strconv.Itoa(int(from))
+		}
+		return fmt.Sprintf("%d-%d", int(from), int(to))
+	}
+	if f, ok := v.(float64); ok {
+		return strconv.Itoa(int(f))
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
 }
 
 // WithRealityMLKEM adds support-x25519mlkem768=true to the vless Reality links
